@@ -261,6 +261,13 @@ async function aja() {
       kopio.querySelectorAll('.hero-ready').forEach(function (el) { el.classList.remove('hero-ready'); });
       kopio.querySelectorAll('.navbar.is-in').forEach(function (el) { el.classList.remove('is-in'); });
       kopio.querySelectorAll('video.has-frame').forEach(function (el) { el.classList.remove('has-frame'); });
+      // No video in the snapshot downloads anything. By capture time the
+      // hero has switched its clip to preload="auto" and the Problem stack
+      // asks for its three as well, so the saved HTML had a phone fetching
+      // four videos before a line of script had run - the bandwidth the
+      // page needs to draw itself. React sets each one's real preload when
+      // it builds the page.
+      kopio.querySelectorAll('video').forEach(function (el) { el.setAttribute('preload', 'none'); });
       return kopio.outerHTML;
     });
     const merkkeja = await sivu.evaluate(function () { return document.getElementById('root').innerText.trim().length; });

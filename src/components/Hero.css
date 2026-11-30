@@ -228,8 +228,16 @@
     heroSettle 2800ms cubic-bezier(.22, .61, .36, 1) both;
 }
 
+/* From 0.01, not 0, here and in heroRise and heroNavIn. To the eye the two
+   are the same - one percent over black - but to the browser an element
+   at opacity 0 is not painted, and one that becomes visible later by
+   animation is never counted as having painted at all. With every part
+   of the hero starting at 0, Largest Contentful Paint found nothing and
+   PageSpeed could not score the page (NO_LCP, 30 November 2026). At 0.01
+   they paint on the first frame, and the entrance looks exactly as it
+   did. Don't take these back to 0. */
 @keyframes heroFadeIn {
-  from { opacity: 0; }
+  from { opacity: 0.01; }
   to   { opacity: 1; }
 }
 
@@ -411,7 +419,7 @@
 }
 
 @keyframes heroRise {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 0.01; transform: translateY(18px); }
   to   { opacity: 1; transform: none; }
 }
 
@@ -511,7 +519,7 @@
 }
 
 @keyframes heroNavIn {
-  from { opacity: 0; transform: translateY(-14px); }
+  from { opacity: 0.01; transform: translateY(-14px); }
   to   { opacity: 1; transform: none; }
 }
 

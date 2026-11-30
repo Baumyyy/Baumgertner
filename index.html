@@ -49,6 +49,11 @@
          poster. Fetched with the HTML rather than once the video element
          is parsed, so the picture is up before any script runs. -->
     <link rel="preload" as="image" href="/hero/hero-poster.webp" type="image/webp" fetchpriority="high" />
+    <!-- The claim's typeface. Otherwise the browser only finds it once the
+         stylesheet is in, and the claim is drawn again when it arrives -
+         the largest thing on the page, painted late. Vite rewrites this
+         path to the same hashed file the stylesheet uses. -->
+    <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource/orbitron/files/orbitron-latin-700-normal.woff2" crossorigin />
     <link rel="canonical" href="https://baumgertner.fi/en" />
 
     <!-- Language variants - "/" itself has no content of its own, it just
