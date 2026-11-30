@@ -93,16 +93,17 @@ html::-webkit-scrollbar-thumb:hover {
    file, so a bare .sticky-cta would lose every tie to .btn-primary,
    including the transition this needs to fade in with. */
 /* ===== THE BOTTOM EDGE =====
-   One layer cannot do this. backdrop-filter takes a single radius, so a
-   masked one gives a blur of one strength that fades out, not a blur that
-   gets stronger toward the edge - the difference between text dissolving
-   into the bottom of the screen and text sitting behind a pane of frosted
-   glass with a soft border.
+   A soft fade into black, so the page dissolves into the bottom of the
+   screen instead of being cut off by it.
 
-   Four layers instead. Each blurs the result of the one behind it, and
-   each is masked to begin lower than the last, so the strength climbs in
-   four steps that are small enough to read as a gradient. Radii and stops
-   are the ones the reference site uses.
+   It used to be a frosted blur - four stacked backdrop-filter layers, each
+   blurring the one behind it. That was the heaviest thing on the page:
+   every frame of a scroll, everything moving under the band had to be
+   blurred four times over. Measured on the production build in Edge on a
+   144Hz screen, scrolling ran at 89fps with it and 119fps with this
+   gradient, which is as fast as the page goes with every effect removed.
+   A single blur layer was not enough (93fps): the cost is backdrop-filter
+   itself, not the number of layers. Don't bring the blur back.
 
    Nothing here reacts to anything, so it is inert for assistive
    technology and for the pointer. */
@@ -111,7 +112,13 @@ html::-webkit-scrollbar-thumb:hover {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 128px;
+  /* BLUR_BAND_HEIGHT in AuroraBackground.jsx has to match. */
+  height: 160px;
+  background: linear-gradient(180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.35) 40%,
+    rgba(0, 0, 0, 0.8) 80%,
+    #000 100%);
   /* Over the page, under the two things that have to stay readable at the
      bottom of the window: the call to action and, when it is open, the
      contact panel. */
@@ -122,37 +129,9 @@ html::-webkit-scrollbar-thumb:hover {
 
 /* At the foot of the page the band would be sitting on the footer's own
    last line. It goes, rather than the footer being pushed clear of it:
-   there is nothing left below to soften into, and at zero opacity the
-   browser can skip the whole stack of filters for the part of the page
-   people stop on. */
+   there is nothing left below to soften into. */
 .page-blur.is-clear {
   opacity: 0;
-}
-
-.page-blur span {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.page-blur span:nth-child(1) {
-  backdrop-filter: blur(1px);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 25%);
-}
-
-.page-blur span:nth-child(2) {
-  backdrop-filter: blur(4px);
-  mask-image: linear-gradient(180deg, transparent 25%, #000 50%);
-}
-
-.page-blur span:nth-child(3) {
-  backdrop-filter: blur(6px);
-  mask-image: linear-gradient(180deg, transparent 50%, #000 75%);
-}
-
-.page-blur span:nth-child(4) {
-  backdrop-filter: blur(12px);
-  mask-image: linear-gradient(180deg, transparent 76%, #000 100%);
 }
 
 .sticky-cta.btn-primary {

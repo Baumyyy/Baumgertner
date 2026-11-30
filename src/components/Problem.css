@@ -1,6 +1,9 @@
-/* Flat black, deliberately. The valley is the hero's signature; repeating
-   photography here would spend that. This section argues, and an argument
-   reads better on nothing. */
+/* Problem v2: the points as a stack of cards. See the note at the top of
+   Problem.jsx for how it moves and where the clips come from.
+
+   Red stays inside the clips - the template's glowing bar, the loading
+   bar, the padlock - plus the number on each card. Everything else the
+   section draws itself is white and grey. */
 .problem {
   padding: 8rem 4rem;
   max-width: min(114rem, 96vw);
@@ -10,10 +13,6 @@
   isolation: isolate;
 }
 
-/* Claim across the full width, the three points as columns beneath it,
-   the turn last. The hero above is centred and large, so this section
-   changes register by going full-width and left-aligned rather than
-   repeating that symmetry. */
 .problem-grid {
   display: flex;
   flex-direction: column;
@@ -22,166 +21,180 @@
   margin: 0 auto;
 }
 
-/* ===== THE THREE POINTS =====
-   Shown together rather than behind a disclosure: three columns fit the
-   whole argument in one pass, which is what collapsing them was trying to
-   achieve. A list, because these are parallel items, not a sequence.
-
-   Four named rows - title, body, diagram, caption - which each column
-   then borrows with subgrid. That is what keeps the three diagrams on one
-   line: the titles wrap to different depths at different widths, and any
-   fixed height reserved for them is wrong at some viewport. Subgrid has
-   the grid work it out instead of guessing. */
-.problem-points {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: auto auto auto auto;
-  gap: var(--s-6);
+/* ===== WIDE: THE STACK ===== */
+.ps {
   list-style: none;
   margin: 0;
-  padding: var(--s-6) 0 0 0;
-  border-top: 1px solid var(--line);
+  padding: 0 0 6vh;
 }
 
-/* A rule down the left of each column rather than a card: the section
-   already sits on black, and a hairline is enough to separate three
-   things that belong together.
-
-   Each column borrows the parent's four rows rather than defining its
-   own, so every band lines up across all three. */
-.problem-point {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  padding-left: var(--s-5);
-  border-left: 1px solid var(--line);
+/* Each card pins a little lower than the one before, so the edges of the
+   stack stay in sight above the card on top. */
+.ps-card {
+  position: sticky;
+  top: calc(10vh + var(--i) * 26px);
+  height: 70vh;
+  margin-bottom: 14vh;
 }
 
-.problem-point-title {
+/* Scroll for the last card to rest pinned on. */
+.ps-hold { height: 20vh; }
+
+/* Pushed back by the card arriving over it - the scale is written from
+   Problem.jsx. Its own layer, so scaling it moves pixels the GPU already
+   has rather than painting the card, its shadow and its video again. */
+.ps-inner {
+  position: relative;
+  height: 100%;
+  border-radius: 32px;
+  overflow: hidden;
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -30px 80px -30px rgba(0, 0, 0, 0.95);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+.ps-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.ps-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+/* Dark from the foot up, where the copy sits; the object in the clip
+   stays lit above it. */
+.ps-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 38%, rgba(0, 0, 0, 0) 68%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: inherit;
+}
+
+/* Centred at the foot of the card, the clip framing it from above. */
+.ps-copy {
+  position: absolute;
+  inset: 0;
+  padding: var(--s-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: center;
+}
+
+.ps-num {
   font-family: var(--font-display);
   font-weight: var(--weight-display);
-  font-size: var(--t-h4);
-  line-height: 1.2;
-  letter-spacing: var(--track-heading);
-  text-transform: uppercase;
-  color: var(--text-primary);
-  margin-bottom: var(--s-3);
-}
-
-.problem-point-body {
-  font-size: var(--t-body-s);
-  line-height: 1.65;
-  color: var(--text-secondary);
+  font-size: var(--t-label);
+  letter-spacing: var(--track-label);
+  color: var(--signal);
   margin-bottom: var(--s-5);
 }
 
-/* ===== FIGURES =====
-   All three diagrams share one height band. Without it each column ends
-   at a different place - a width-driven SVG takes its height from its
-   aspect ratio, and the waterfall alone came out four times taller than
-   the template row.
+.ps-num-of { color: var(--text-secondary); }
 
-   The figure borrows the last two rows, so the diagram and its caption
-   are each their own band across the section. */
-.problem-figure {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
+.ps-title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: clamp(2.4rem, 4.6vw, 4.8rem);
+  line-height: 1;
+  letter-spacing: var(--track-display);
+  text-transform: uppercase;
+  color: var(--text-primary);
+  margin: 0 0 var(--s-5);
+  max-width: 20ch;
+  text-wrap: balance;
+}
+
+.ps-body {
+  font-size: var(--t-body-l);
+  line-height: 1.65;
+  color: var(--text-secondary);
+  max-width: 52ch;
   margin: 0;
 }
 
-.problem-figure-art {
-  height: 88px;
+/* ===== NARROW: A CLIP ABOVE EACH POINT ===== */
+.pb-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--s-9);
 }
 
-.problem-figure-caption {
-  margin-top: var(--s-3);
-  font-family: var(--font-mono);
-  font-size: var(--t-label);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  line-height: 1.5;
-  color: var(--text-muted);
+.pb-media {
+  position: relative;
+  margin: 0 0 var(--s-6);
+  aspect-ratio: 16 / 10;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Width-driven and allowed to shrink, unlike the other two diagrams: four
-   tiles at band height are wider than the column they sit in, so these
-   divide the width instead and the band only caps their height. */
-.sameness-row {
+.pb-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: inherit;
+}
+
+.pb-media-clip {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.sameness-tile {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-  height: auto;
-  max-height: 100%;
+  object-fit: cover;
   display: block;
+}
+
+.pb-step-copy {
+  position: relative;
+  padding-left: var(--s-6);
+  border-left: 1px solid var(--line);
+}
+
+.pb-step-title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: clamp(1.6rem, 2.5vw, 2.6rem);
+  line-height: 1.08;
+  letter-spacing: var(--track-heading);
+  text-transform: uppercase;
   color: var(--text-primary);
+  margin: 0 0 var(--s-5);
+  text-wrap: balance;
 }
 
-/* Full strength at the left, fading right, so the row reads as
-   "and on, and on" rather than as four equal items. */
-.sameness-tile:nth-child(1) { opacity: 0.42; }
-.sameness-tile:nth-child(2) { opacity: 0.31; }
-.sameness-tile:nth-child(3) { opacity: 0.21; }
-.sameness-tile:nth-child(4) { opacity: 0.12; }
-
-.sk-frame {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-}
-
-.sk-block {
-  fill: currentColor;
-  opacity: 0.14;
-}
-
-/* The one slot in a template that is supposed to be yours, sitting in
-   the same place at the same size in every single one of them. */
-.sk-mark {
-  fill: var(--signal);
-  opacity: 0.9;
-}
-
-.sk-dim {
-  fill: currentColor;
-  opacity: 0.3;
-}
-
-.dg-bar { fill: currentColor; }
-
-/* The point at which loading stops being loading and starts being loss. */
-.dg-bar-late { fill: var(--signal); }
-
-/* The lock is the whole argument of the third point, so it is the one
-   element in the figure that is not neutral. */
-.dg-shackle {
-  fill: none;
-  stroke: var(--signal);
-  stroke-width: 2;
-  opacity: 0.85;
-}
-
-.dg-body {
-  fill: var(--signal);
-  opacity: 0.85;
+.pb-step-body {
+  font-size: var(--t-body-l);
+  line-height: 1.65;
+  color: var(--text-secondary);
+  max-width: 44ch;
+  margin: 0;
 }
 
 /* ===== THE TURN =====
    The one place in the section that is not a complaint, so it is set as a
-   statement rather than a paragraph - and centred, which is the only
-   centred thing here. The section reads left-aligned all the way down and
-   then squares up for the answer. */
+   statement rather than a paragraph - and centred. */
 .problem-turn {
   display: flex;
   flex-direction: column;
@@ -210,8 +223,7 @@
 }
 
 /* Sized by width - the wordmark is ~19.3:1 and must never be given a
-   height. Sits between the two words, so it reads as the subject of the
-   sentence rather than as a logo dropped into a paragraph. */
+   height. */
 .problem-turn-wordmark {
   display: block;
   width: 100%;
@@ -221,45 +233,17 @@
 
 @media (max-width: 968px) {
   .problem { padding: 5rem 2rem; }
-
-  /* Two across - three columns stop being readable well before the
-     viewport runs out. */
-  .problem-points {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--s-6) var(--s-5);
-  }
-
-  /* The third would otherwise sit alone on its own row with an empty
-     half beside it. Spanning the row fills it; the copy keeps its own
-     measure so the line length does not double. */
-  .problem-point:last-child { grid-column: 1 / -1; }
-  .problem-point:last-child .problem-point-body { max-width: 62ch; }
-  .problem-point:last-child .problem-figure { max-width: 340px; }
 }
 
-/* Phone only, and vertical only. A section on a wide screen is read
-   across as well as down, so the white space around it does part of the
-   separating; stacked in one column there is nothing but the gap left to
-   say where one section ends and the next begins. 3.5rem each side put
-   112px between two sections that were otherwise indistinguishable.
-
-   Written as padding-block so the horizontal padding stays wherever the
-   narrower query below sets it, rather than being reset by a shorthand
-   that only meant to change the sides. */
+/* Phone only, and vertical only - see the note on this in Services.css. */
 @media (max-width: 768px) {
   .problem { padding-block: 6rem; }
-}
-
-@media (max-width: 640px) {
-  .problem-points {
-    grid-template-columns: 1fr;
-    gap: var(--s-6);
-  }
-
-  .problem-figure-art { height: 76px; }
+  .pb-steps { gap: var(--s-8); }
+  .pb-step-body { font-size: var(--t-body); }
 }
 
 @media (max-width: 480px) {
   .problem { padding-inline: 1.2rem; }
-  .problem-point { padding-left: var(--s-4); }
+  .pb-media { border-radius: 18px; margin-bottom: var(--s-5); }
+  .pb-step-copy { padding-left: var(--s-4); }
 }

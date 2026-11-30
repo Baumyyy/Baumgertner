@@ -23,6 +23,10 @@ import { MailIcon } from './Icons';
 // the whole of it rather than only once it has already overlapped.
 const FOOTER_CLEARANCE = 160;
 
+// The height of .page-blur in AuroraBackground.css. Scrolled less than
+// this, the sheet has not yet covered the band's strip of the hero.
+const BLUR_BAND_HEIGHT = 160;
+
 // The two corner glows. Exported because they are needed twice: once
 // behind the whole page, and once inside the sheet that travels over the
 // hero - the sheet has to be opaque to hide the hero, which means it also
@@ -39,6 +43,7 @@ const AuroraBackground = ({ children }) => {
   useSmoothScroll();
   const [showCta, setShowCta] = useState(false);
   const [nearEnd, setNearEnd] = useState(false);
+  const [atTop, setAtTop] = useState(true);
   const zoomed = useZoomed();
   const { t } = useLang();
   const { open, isOpen } = useContactPanel();
@@ -57,6 +62,10 @@ const AuroraBackground = ({ children }) => {
       // copyright and two legal links that can never be read sharply are
       // not an effect, they are a defect.
       setNearEnd(atEnd);
+      // And the other end. The hero's claim and buttons sit at the foot of
+      // the window, inside the band, so it waits until the sheet has slid
+      // up over that strip of the hero before it comes back.
+      setAtTop(top < BLUR_BAND_HEIGHT);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -84,14 +93,9 @@ const AuroraBackground = ({ children }) => {
           is exactly as it was; nothing about the normal view changes. */}
       {!zoomed && (
         <div
-          className={'page-blur' + (nearEnd ? ' is-clear' : '')}
+          className={'page-blur' + (nearEnd || atTop ? ' is-clear' : '')}
           aria-hidden="true"
-        >
-          <span></span>
-          <span></span>
-          <span></span>
-          <span></span>
-        </div>
+        ></div>
       )}
 
       {/* An icon rather than the label, because this one follows the

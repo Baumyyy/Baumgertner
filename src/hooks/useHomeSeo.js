@@ -1,12 +1,20 @@
 import { useEffect } from 'react';
 
+// What a search result shows, so it carries what people actually type.
+// The name first-ish, because "Anthony Baumgertner" and "Baumgertner" are
+// the searches this site should never lose; then the service in the words
+// a Finnish business uses for it - "räätälöidyt verkkosivut" and
+// "verkkosivut yritykselle" are searched, "customoidut" barely is - and
+// the place, since "verkkosivut Turku" is how a local search is phrased.
+// Kept under about 60 characters for the title and 160 for the
+// description, which is roughly what Google shows before cutting.
 var TITLES = {
-  en: 'Baumgertner | Custom websites, designed and built in Turku',
-  fi: 'Baumgertner | Räätälöidyt verkkosivut, Turku'
+  en: 'Custom Websites in Finland | Anthony Baumgertner, Turku',
+  fi: 'Räätälöidyt verkkosivut | Anthony Baumgertner, Turku'
 };
 var DESCRIPTIONS = {
-  en: 'Custom-built websites for businesses that refuse to look templated. Design, code, hosting and launch — one person, one point of contact.',
-  fi: 'Räätälöidyt verkkosivut yrityksille, jotka eivät halua näyttää sapluunalta. Suunnittelu, koodi, palvelin ja julkaisu — yksi tekijä.'
+  en: 'Custom websites with no templates, designed and coded by Anthony Baumgertner in Turku. Branding, search and AI visibility, hosting and launch - for businesses across Finland.',
+  fi: 'Räätälöidyt verkkosivut ilman mallipohjaa: suunnittelu, koodi, brändi, hakunäkyvyys ja julkaisu. Anthony Baumgertner, Turku - verkkosivut yrityksille koko Suomeen.'
 };
 
 var setMeta = function(selector, attr, value) {

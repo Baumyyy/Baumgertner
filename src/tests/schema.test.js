@@ -65,6 +65,34 @@ describe('rakennaSkeema', function () {
     expect(tyypit).not.toContain('LocalBusiness');
     expect(tyypit).toContain('Person');
   });
+
+  // FAQ markup that claims a question the page does not show is against
+  // Google's rules and gets the whole block ignored. The page shows the
+  // About section's about_q/about_a pairs, so the markup must be exactly
+  // those, in the page's own language.
+  it('merkitsee UKK:n tasmalleen sivulla nakyvista kysymyksista', function () {
+    var ukk = poimi(rakennaSkeema(KOTI_FI, META), 'FAQPage');
+    var sivulla = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      .map(function (i) { return fi['about_q' + i]; })
+      .filter(Boolean);
+    expect(ukk.mainEntity.map(function (q) { return q.name; })).toEqual(sivulla);
+    expect(ukk.mainEntity[0].acceptedAnswer.text).toBe(fi.about_a1);
+  });
+
+  it('ei merkitse UKK:ta lakisivulle', function () {
+    expect(poimi(rakennaSkeema(LAKI, META), 'FAQPage')).toBeUndefined();
+  });
+
+  // The searches the site exists to be found by. If these fall out of the
+  // markup, nothing else would notice.
+  it('kantaa hakusanat ja nimen', function () {
+    var palvelu = poimi(rakennaSkeema(KOTI_FI, META), 'Service');
+    expect(palvelu.alternateName).toContain('räätälöidyt verkkosivut');
+    expect(palvelu.alternateName).toContain('verkkosivut yritykselle');
+    var henkilo = poimi(rakennaSkeema(KOTI_FI, META), 'Person');
+    expect(henkilo.name).toBe('Anthony Baumgertner');
+    expect(henkilo.alternateName).toBe('Baumgertner');
+  });
 });
 
 describe('skeemaTagiksi', function () {

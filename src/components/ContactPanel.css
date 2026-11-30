@@ -277,6 +277,156 @@
   filter: brightness(0.9);
 }
 
+/* ===== 01 - THE JOB AND THE EXTRAS =====
+   The main choice is a tile with the services section's render on it -
+   the same objects the visitor has just scrolled past, so the choice
+   reads as "that one". Chosen is a white ring, the same white answer as
+   the chips, not red. */
+.cp-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.cp-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-5) var(--s-3) var(--s-4);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition: background var(--d-micro) var(--ease),
+              border-color var(--d-micro) var(--ease),
+              box-shadow var(--d-micro) var(--ease);
+}
+
+.cp-tile:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.cp-tile.is-on {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-primary);
+}
+
+/* The renders are lit objects on pure black, and the tile is a shade
+   lighter than black - so each one sat in a visible dark square. Lighten
+   keeps whichever is brighter, which drops the black out and leaves the
+   object on the tile. Same for the small ones on the extras. */
+.cp-tile-icon {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+}
+
+.cp-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.cp-tile-title {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.cp-tile-sub {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.cp-addons-label {
+  margin: var(--s-5) 0 var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* The extras: a chip with a small render at its head. Rounded rather
+   than cut like the plain chips, so the two kinds of answer do not read
+   as one list. */
+.cp-addon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 5px var(--s-4) 5px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--t-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  transition: background var(--d-micro) var(--ease),
+              color var(--d-micro) var(--ease);
+}
+
+.cp-addon:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-primary);
+}
+
+.cp-addon.is-on {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--canvas);
+}
+
+.cp-addon-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+}
+
+/* On a chosen extra the chip turns white, and lighten against white is
+   white - the render would vanish. Drawn plainly there instead. */
+.cp-addon.is-on .cp-addon-icon {
+  mix-blend-mode: normal;
+}
+
+.cp-unsure {
+  margin-top: var(--s-4);
+}
+
+/* Three across stops fitting on a phone: the tiles turn into rows, the
+   render beside the words instead of above them. */
+@media (max-width: 600px) {
+  .cp-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp-tile {
+    flex-direction: row;
+    text-align: left;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
+  }
+
+  .cp-tile-icon {
+    width: 64px;
+    height: 64px;
+  }
+}
+
 /* ===== THE FORM ===== */
 .cp-form {
   display: flex;
@@ -981,6 +1131,9 @@
   .cp-progress-track { width: 100%; }
 
   .cp-chips { justify-content: center; }
+
+  /* On the same middle axis as the chips it introduces. */
+  .cp-addons-label { text-align: center; }
 
   /* The rows themselves are already the full width, so there is nothing
      to centre - and centring what is inside them put every dot at a

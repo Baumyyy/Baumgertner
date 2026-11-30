@@ -172,9 +172,9 @@
   min-height: 100vh;
   min-height: 100lvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7rem 4rem 4rem 4rem;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 7rem 4rem 2.5rem 4rem;
   /* Stays where it is while the rest of the page arrives over it. Sticky
      rather than fixed: fixed would take it out of flow and the page would
      start a screen too high. It stays pinned for the whole document, but
@@ -188,47 +188,89 @@
   isolation: isolate;
 }
 
-/* The valley photograph. Sits behind everything in the hero and is
-   purely decorative, so it is hidden from assistive technology in the
+/* THE ENTRANCE. CSS only, and it starts with the first paint - the
+   prerendered page, before any script has run - so nothing waits for
+   JavaScript. The picture comes up out of black and settles from slightly
+   large to rest; the navigation and the copy rise in after it.
+
+   Earlier versions were started from JavaScript. On a phone the script
+   takes a while to start, so the page sat still - black, or the bare
+   picture - and then the movement began all at once. That was the delay,
+   and the start of it was what read as abrupt.
+
+   React builds the hero afresh over the prerendered page when it starts,
+   which would restart every animation here from zero. It doesn't: main.jsx
+   notes the moment the first-paint entrance started on the browser's
+   animation clock, and Hero.jsx gives the new elements' animations that
+   same start time, so they carry on exactly where the old ones were. With
+   no prerendered hero, nothing is noted and the entrance plays from the
+   start.
+
+   The scale is small and slow on purpose. Larger was measured: at 1.35 a
+   typical frame took 21ms against 7ms at 1.15, and the blur that was once
+   on it added hitches of up to 200ms. Don't put either back.
+
+   Black behind it, so the moment before the still arrives is the same
+   black the page is made of. */
+.hero {
+  background: #000;
+}
+
+/* Decorative backdrop, so it is hidden from assistive technology in the
    markup rather than described. */
 .hero-bg {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
+  animation:
+    heroFadeIn 1100ms cubic-bezier(.33, 0, .2, 1) both,
+    heroSettle 2800ms cubic-bezier(.22, .61, .36, 1) both;
 }
 
-/* The opening leaves the viewer travelling forward through the mark, so
-   the landscape has to come to rest rather than simply be there - stop
-   the motion dead at the handover and the whole sequence reads as two
-   animations instead of one.
+@keyframes heroFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 
-   It starts slightly large rather than growing into it. By the time the
-   loading screen is opening, this is already on screen: it is what shows
-   through the letters. Beginning the move here would mean a visible jump
-   at the moment the mark leaves, so the photograph is already where the
-   move begins and only ever settles from it.
+@keyframes heroSettle {
+  from { transform: scale(1.08); }
+  to   { transform: scale(1); }
+}
 
-   Decelerating, because what it continues from was accelerating - but
-   only gently. A sharply front-weighted curve here is over inside four
-   hundred milliseconds and the remaining second of it moves by half a
-   percent, which is a snap followed by nothing rather than a settle. */
-.hero-bg img {
+/* 1.15 and 1.8s, measured, not chosen by eye. Pushing in from 1.35 over
+   2.6s - and through a blur - looked richer and stuttered: a scale that
+   large makes the browser composite a picture far bigger than the screen
+   on every frame, and a typical frame took 21ms (about 48fps on a 144Hz
+   screen), with a blur adding hitches of up to 200ms. At 1.15 a typical
+   frame takes 7ms, the screen's own rate. Don't put the blur back.
+
+   Decelerating hard, so most of the movement is in the first moments,
+   while the picture is still coming up out of the black. */
+/* The clip lies over the still and stays invisible until it has a frame
+   of its own at the starting point (Hero.jsx) - no transition, because the
+   two are the same picture and the change should not be seen at all. */
+.hero-bg video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.hero-bg video.has-frame {
+  opacity: 1;
+}
+
+.hero-bg img,
+.hero-bg video {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
   display: block;
-  transform: scale(1.18);
   /* No will-change. The settle runs once, at load, and promoting a
      full-screen image to its own layer for the life of the page costs a
      frame's work on every scroll for an animation that is already over -
-     measured, 38fps against 49. */
-}
-
-.hero-ready .hero-bg img {
-  transform: scale(1);
-  transition: transform 2200ms cubic-bezier(.22, .61, .36, 1);
+     measured, 38fps against 49. It did not help the entrance either. */
 }
 
 /* Deliberately light. The photograph should read as a photograph, so the
@@ -237,6 +279,17 @@
    the section meets the black page below it without a hard crop line.
    Contrast is verified against the lightest pixel behind each text block
    rather than assumed. */
+/* Shade under the text in the bottom-left corner. Its own layer so the
+   phone override of .hero-scrim's background below does not drop it. */
+.hero-scrim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.35) 40%, rgba(0, 0, 0, 0) 65%),
+    linear-gradient(to right, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 60%);
+}
+
 .hero-scrim {
   position: absolute;
   inset: 0;
@@ -271,16 +324,16 @@
   }
 }
 
-/* Centred: the valley opens in the middle of the frame, so the type sits
-   in the gap the landscape already makes. */
+/* Bottom left, ranged left: the video carries the middle of the frame, so
+   the type steps out of its way into the corner the scrim darkens. */
 .hero-center {
-  text-align: center;
+  text-align: left;
   width: 100%;
   max-width: min(1500px, 94vw);
-  margin: 0 auto;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
 }
 
 /* Each line of the claim is written as its own line in the copy, so it
@@ -292,18 +345,17 @@
   flex-direction: column;
   font-family: var(--font-display);
   font-weight: var(--weight-display);
-  /* Tuned to the longest line in either language - Finnish
-     "VERKKOSIVU UUDELLEEN" is the widest string the hero has to hold. */
-  font-size: min(5.8rem, 5.5vw);
+  /* Down from min(5.8rem, 5.5vw) for the bottom-left layout: at that size
+     the claim ran almost the full width and covered the video it now sits
+     beside. Chosen from four rendered sizes. */
+  font-size: min(4.5rem, 4.2vw);
   line-height: 1.04;
   letter-spacing: var(--track-display);
   text-transform: uppercase;
   color: var(--text-primary);
   margin-bottom: var(--s-6);
-  opacity: 0;
-  transform: translateY(12px);
-  animation: heroNameReveal var(--d-entrance) var(--ease) forwards 0.1s;
-  animation-play-state: paused;
+  animation: heroRise 1000ms cubic-bezier(.22, .61, .36, 1) both;
+  animation-delay: 450ms;
 }
 
 .hero-claim-line {
@@ -326,8 +378,9 @@
        lede and the buttons, but it did not look it: two full-width red
        controls carry more weight on a phone than four lines of type, so
        the number that matters is not the font size but which element the
-       eye lands on first. */
-    font-size: clamp(2.4rem, 11vw, 4rem);
+       eye lands on first. Brought back down a step with the desktop size
+       for the bottom-left layout - still clearly above the buttons. */
+    font-size: clamp(2rem, 9.5vw, 3.4rem);
   }
 
   .hero-claim-line {
@@ -353,27 +406,32 @@
   margin-left: auto;
   margin-right: auto;
   margin-bottom: var(--s-4);
-  opacity: 0;
-  transform: translateY(10px);
-  animation: fadeInUp 0.6s var(--ease) forwards 0.25s;
-  animation-play-state: paused;
+  animation: heroRise 1000ms cubic-bezier(.22, .61, .36, 1) both;
+  animation-delay: 600ms;
 }
 
-@keyframes heroNameReveal {
-  0%   { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
 }
 
 /* Buttons */
 .hero-actions {
   display: flex;
   gap: var(--s-3);
-  justify-content: center;
-  margin-bottom: var(--s-7);
-  opacity: 0;
-  transform: translateY(10px);
-  animation: fadeInUp 0.6s var(--ease) forwards 0.45s;
-  animation-play-state: paused;
+  justify-content: flex-start;
+  margin-bottom: 0;
+  animation: heroRise 1000ms cubic-bezier(.22, .61, .36, 1) both;
+  animation-delay: 750ms;
+}
+
+/* A size down from the shared button, here only: in the corner under the
+   claim the full-size pair read as louder than the headline above it. */
+.hero-actions .btn-primary,
+.hero-actions .btn-secondary {
+  --cut: 9px;
+  padding: var(--s-2) var(--s-4);
+  font-size: 0.6875rem;
 }
 
 .btn-arrow {
@@ -446,23 +504,30 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Part of the entrance, timed from the same first paint as the picture. */
 .navbar {
-  opacity: 0;
-  animation: fadeInDown 0.8s ease forwards;
-  animation-delay: 1s;
+  animation: heroNavIn 900ms cubic-bezier(.22, .61, .36, 1) both;
+  animation-delay: 300ms;
 }
 
-.hero-ready .hero-claim,
-.hero-ready .hero-lede,
-.hero-ready .hero-actions {
-  animation-play-state: running;
+@keyframes heroNavIn {
+  from { opacity: 0; transform: translateY(-14px); }
+  to   { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-bg img {
+  .hero-bg,
+  .hero-bg img,
+  .hero-bg video {
+    animation: none !important;
+    opacity: 1;
     transform: none !important;
     transition: none !important;
     will-change: auto;
+  }
+
+  .hero-bg video:not(.has-frame) {
+    opacity: 0;
   }
 
   .hero-claim,
@@ -486,7 +551,7 @@
    also lets the 16:9 backdrop sit uncropped on a 16:9 display - shrinking
    it to 94vh was what made the photograph look cut off at the bottom. */
 @media (min-width: 1200px) {
-  .hero { padding: 8rem 4rem 5rem 4rem; }
+  .hero { padding: 8rem 4rem 3rem 4rem; }
 }
 
 @media (max-width: 968px) {
@@ -500,11 +565,21 @@
     gap: var(--s-3);
   }
 
-  .hero { padding: 5.5rem 2rem 3rem 2rem; }
+  /* The hero is 100lvh, so while the browser's bottom bar is showing it
+     covers the last (lvh - svh) of the section. The bottom padding adds
+     that difference back, so the buttons sit just above the bar rather
+     than under it; where the units are missing the plain value stands. */
+  .hero {
+    padding: 5.5rem 2rem 2rem 2rem;
+    padding-bottom: calc(100lvh - 100svh + 2rem);
+  }
 }
 
 @media (max-width: 480px) {
-  .hero { padding: 5rem 1.2rem 3rem 1.2rem; }
+  .hero {
+    padding: 5rem 1.2rem 1.5rem 1.2rem;
+    padding-bottom: calc(100lvh - 100svh + 1.5rem);
+  }
 }
 
 /* ===== NAVIGATION =====
@@ -810,18 +885,13 @@
     line-height: 1.45;
   }
 
+  /* Side by side at their own width, like the desktop pair. Stacked full
+     width they were two red-and-grey slabs that outweighed the claim and
+     pushed it halfway up the screen. */
   .hero-actions {
-    flex-direction: column;
-    width: 100%;
-    margin-bottom: var(--s-6);
-  }
-
-  /* Both buttons stack full width, so they read as one control group
-     rather than two differently sized pills. No radius - the chamfer is
-     the shape. */
-  .hero-actions .btn-primary,
-  .hero-actions .btn-secondary {
-    width: 100%;
-    padding: var(--s-4) var(--s-5);
+    flex-wrap: wrap;
+    gap: var(--s-2);
   }
 }
+
+

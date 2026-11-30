@@ -479,7 +479,26 @@ body {
      ever seen during the pass over the hero - after that the top edge is
      above the viewport for the rest of the page. */
   border-top: 1px solid var(--line);
-  box-shadow: 0 -30px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* The shadow above that edge. Drawn as a short gradient just above the
+   sheet rather than as a box-shadow on it: the sheet is the whole page
+   tall, and a box-shadow made the browser carry a shadow around all of it
+   on every frame of every scroll, to show the few pixels along the top
+   that anyone ever sees. Same look - a 60px soft dark rising 30px - at
+   the cost of one small strip. */
+.page-sheet::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 90px;
+  pointer-events: none;
+  background: linear-gradient(0deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.3) 35%,
+    rgba(0, 0, 0, 0) 100%);
 }
 
 /* The light the sheet would otherwise cover up. Held against the top of

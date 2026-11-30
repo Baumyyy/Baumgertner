@@ -56,7 +56,10 @@ export function useSmoothScroll() {
       // system, and the only way to change it is to take the gesture
       // over - which is this setting, and this is what that costs. The
       // route to having both would be to make the main thread cheap
-      // enough to keep up, which means the blur band.
+      // enough to keep up. The blur band named above was replaced with a
+      // plain gradient on 30 November 2026 for exactly that reason, so if
+      // touch is ever reconsidered, measure again before assuming the
+      // numbers above still hold.
       syncTouch: false,
 
       autoRaf: true,
