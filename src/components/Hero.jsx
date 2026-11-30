@@ -142,22 +142,35 @@ const Hero = () => {
   // it has to be still before the first Problem clip starts (when that
   // card is a quarter of the way up the window). Two clips decoding at
   // once halve the page's frame rate; see Problem.jsx.
+  //
+  // And not before the page has loaded. The clip is 8 MB and the still
+  // under it is the same picture, so nothing is lost by waiting - but
+  // started at once, it took the bandwidth the script, styles and fonts
+  // needed: on a slow phone connection the page fetched about 900 kB in
+  // its first five seconds, most of it video, and everything that draws
+  // the page waited behind it. The markup says preload="none" for the
+  // same reason; the first play() is what starts the download.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return undefined;
     const hero = v.closest('.hero');
     let frame = 0;
+    let started = false;
     const sync = () => {
       frame = 0;
+      if (!started) return;
       const covered = hero && window.scrollY > hero.offsetHeight * 0.6;
       if (covered) { if (!v.paused) v.pause(); }
       else if (v.paused) v.play().catch(() => {});
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(sync); };
-    sync();
+    const start = () => { started = true; v.preload = 'auto'; sync(); };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener('load', start);
       window.removeEventListener('scroll', onScroll);
     };
   }, []);
@@ -358,7 +371,7 @@ const Hero = () => {
             src={HERO_VIDEO_SRC}
             muted
             playsInline
-            preload="auto"
+            preload="none"
           />
           <div className="hero-scrim"></div>
         </div>
