@@ -13,7 +13,7 @@ require('dotenv').config();
 var REQUIRED_ENV_VARS = [
   'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME',
   'SESSION_SECRET',
-  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_ALLOWED_USER',
+  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_ALLOWED_ID',
   'FRONTEND_URL'
 ];
 var missingEnvVars = REQUIRED_ENV_VARS.filter(function(name) { return !process.env[name]; });
@@ -181,6 +181,23 @@ var pageviewLimiter = rateLimit({
   handler: rateLimitHandler
 });
 
+// The health check's own limit. It sits outside the shared API budget (see
+// the route), but it still runs a database query, so an open endpoint
+// with no limit at all let anyone make the backend hit Postgres as fast as
+// they could send requests. Docker's own polling is exempt: it runs inside
+// the backend container, so it arrives on the loopback socket - checked
+// on the socket itself, not req.ip, because req.ip comes from a header a
+// caller can write. Everything from outside reaches the backend through
+// nginx and never arrives on loopback.
+var LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+var healthLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  skip: function(req) { return LOOPBACK.indexOf(req.socket.remoteAddress) !== -1; },
+  message: { status: 'busy' },
+  handler: rateLimitHandler
+});
+
 // Middleware
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
@@ -188,9 +205,10 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
-// Deliberately above the rate limiter: Docker polls this every 15s, and a
-// health check that can be rate-limited reports the service as down at
-// exactly the moment the service is busiest.
+// Deliberately above the shared API limiter: Docker polls this every 15s,
+// and a health check that shares the visitors' budget reports the service
+// as down at exactly the moment the service is busiest. It has a limit of
+// its own instead, which Docker's polling never counts against.
 //
 // It checks the database rather than just answering, because this is what
 // docker-compose gates the frontend container on - a backend that is
@@ -200,7 +218,7 @@ app.use(express.json({ limit: '1mb' }));
 // with the profile routes. Nothing failed at the time because nothing
 // redeployed; the next deploy would have hung with the backend stuck
 // unhealthy and the frontend waiting on it forever.
-app.get('/api/health', async function(req, res) {
+app.get('/api/health', healthLimiter, async function(req, res) {
   try {
     await pool.query('SELECT 1');
     res.json({ status: 'ok' });
@@ -254,12 +272,23 @@ passport.use(new GitHubStrategy({
   clientSecret: process.env.GITHUB_CLIENT_SECRET,
   callbackURL: process.env.GITHUB_CALLBACK_URL || 'http://localhost:3001/api/auth/github/callback'
 }, function(accessToken, refreshToken, profile, done) {
-  if (profile.username === process.env.GITHUB_ALLOWED_USER) {
-    return done(null, { username: profile.username, avatar: profile.photos[0].value });
+  if (isAllowedGitHubUser(profile)) {
+    var photo = profile.photos && profile.photos[0] ? profile.photos[0].value : '';
+    return done(null, { username: profile.username, avatar: photo });
   } else {
     return done(null, false, { message: 'Not authorized' });
   }
 }));
+
+// The admin is recognised by GitHub's numeric account id, not by username.
+// A username is only borrowed: rename the account and the old name is free
+// for anyone to register - and with a username check, whoever took it would
+// sign straight into the admin. The id is given once, when the account is
+// made, and never changes or passes to anyone else.
+function isAllowedGitHubUser(profile) {
+  return !!profile && profile.id !== undefined && profile.id !== null &&
+    String(profile.id) === String(process.env.GITHUB_ALLOWED_ID);
+}
 
 // ===== AUTH MIDDLEWARE =====
 var auth = function(req, res, next) {
@@ -270,7 +299,11 @@ var auth = function(req, res, next) {
 };
 
 // ===== GITHUB AUTH ROUTES =====
-app.get('/api/auth/github', authLimiter, passport.authenticate('github', { scope: ['user:email'] }));
+// No scope: the public profile, which every sign-in gets anyway, carries
+// the id and the avatar, and nothing here reads an email address. It used
+// to ask for 'user:email' - access to the account's private addresses,
+// granted for nothing.
+app.get('/api/auth/github', authLimiter, passport.authenticate('github', { scope: [] }));
 
 var FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -594,5 +627,6 @@ if (require.main === module) {
 // test database, instead of re-implementing (and possibly drifting from) the
 // same SQL in the test file.
 app.cleanupOldMessages = cleanupOldMessages;
+app.isAllowedGitHubUser = isAllowedGitHubUser;
 
 module.exports = app;
