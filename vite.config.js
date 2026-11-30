@@ -39,6 +39,18 @@ export default defineConfig(function ({ mode }) {
 
   return {
     plugins: [react(), cloudflareAnalytics(env.VITE_CF_BEACON_TOKEN)],
+    build: {
+      // Fonts are never inlined. Vite inlines any asset under 4 kB as a
+      // data: URL, and a few of the @fontsource subsets are that small -
+      // but the site's CSP allows fonts from 'self' only (nginx.conf), so
+      // the browser refused all three and drew those characters in a
+      // fallback font. Found in production on 30 November 2026. Served as
+      // files they are 'self', and the CSP stays as strict as it is.
+      assetsInlineLimit: function (filePath) {
+        if (/\.(woff2?|ttf|otf)$/i.test(filePath)) return false
+        return undefined
+      }
+    },
     server: {
       // /uploads is gone with the upload routes it proxied to.
       proxy: {

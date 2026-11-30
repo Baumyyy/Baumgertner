@@ -11,20 +11,40 @@ var TURNSTILE_ENABLED = !!import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// What the client can ask for. These are not the services section's six
-// - that one describes what the work covers, this one is what a client
-// actually comes asking for, so it is a shorter list with its own
-// wording. `key` is the translated label they see; `name` is the fixed
-// English name that travels with the message, so the admin list reads
-// the same whichever language the enquiry came in.
-var SERVICES = [
-  { id: 'website', key: 'cp_svc_website', name: 'Website' },
-  { id: 'logo', key: 'cp_svc_logo', name: 'Logo' },
-  { id: 'branding', key: 'cp_svc_branding', name: 'Branding' },
-  { id: 'performance', key: 'cp_svc_performance', name: 'Performance' },
-  { id: 'seo', key: 'cp_svc_seo', name: 'SEO & GEO' },
-  { id: 'launch', key: 'cp_svc_launch', name: 'Launch' },
+// What the client can ask for, in two tiers.
+//
+// It used to be six flat toggles - website, logo, branding, performance,
+// SEO, launch - which is a list of what the work covers, not of what
+// anyone comes asking for. Nobody hires "performance" on its own; it is
+// part of a site, or the reason to redo one. So the main choice is the
+// job itself, with its 3D render, and the rest are extras that only mean
+// anything on top of one.
+//
+// `key` is the translated label they see; `name` is the fixed English
+// name that travels with the message, so the admin list reads the same
+// whichever language the enquiry came in. `icon` is a 192px copy of the
+// services section's render (public/services/icons/), not the full-size
+// original: the panel shows them at about 90px, and the six originals
+// were half a megabyte to download for a form.
+var MAIN_SERVICES = [
+  { id: 'website', key: 'cp_svc_website', sub: 'cp_svc_website_sub', icon: 'web', name: 'Website' },
+  { id: 'branding', key: 'cp_svc_branding', sub: 'cp_svc_branding_sub', icon: 'brand', name: 'Branding' },
+  { id: 'refresh', key: 'cp_svc_refresh', sub: 'cp_svc_refresh_sub', icon: 'perf', name: 'Site refresh' },
 ];
+
+var ADDONS = [
+  { id: 'seo', key: 'cp_svc_seo', icon: 'seo', name: 'SEO & GEO' },
+  { id: 'launch', key: 'cp_svc_launch', icon: 'launch', name: 'Hosting & launch' },
+  { id: 'care', key: 'cp_svc_care', icon: 'pm', name: 'Ongoing maintenance' },
+];
+
+// Exclusive with everything else: "not sure yet" and a definite answer
+// cannot both be true.
+var UNSURE = { id: 'unsure', key: 'cp_svc_unsure', name: 'Not sure yet' };
+
+var SERVICES = MAIN_SERVICES.concat(ADDONS, [UNSURE]);
+
+var iconSrc = function(icon) { return '/services/icons/' + icon + '.webp'; };
 
 // Where the project stands today, and how big it is. Single choice
 // each, and both carry a "not sure" option on purpose: the question is
@@ -261,9 +281,14 @@ var ContactPanel = function() {
 
   var toggleService = function(id) {
     setChosen(function(prev) {
-      return prev.indexOf(id) === -1
-        ? prev.concat([id])
-        : prev.filter(function(x) { return x !== id; });
+      var on = prev.indexOf(id) !== -1;
+      // "Not sure yet" clears every other answer, and any other answer
+      // clears it.
+      if (id === UNSURE.id) return on ? [] : [UNSURE.id];
+      var rest = prev.filter(function(x) { return x !== UNSURE.id; });
+      return on
+        ? rest.filter(function(x) { return x !== id; })
+        : rest.concat([id]);
     });
   };
 
@@ -276,7 +301,7 @@ var ContactPanel = function() {
     //
     // The first step is deliberately not in here: it is a multiple
     // choice, its hint says it can be left blank, and choosing nothing
-    // from a list of six is a legible answer on its own.
+    // from it is a legible answer on its own.
     if (step === 1 && !stage) return fail('pick', '');
     if (step === 2 && !scope) return fail('pick', '');
 
@@ -565,21 +590,55 @@ var ContactPanel = function() {
                     a filter on the enquiry rather than fields of it. */}
                 <fieldset className="cp-services" hidden={step !== 0}>
                   <legend className="sr-only">{t.cp_services_label}</legend>
-                  <div className="cp-chips">
-                    {SERVICES.map(function(service) {
+                  <div className="cp-tiles">
+                    {MAIN_SERVICES.map(function(service) {
                       var on = chosen.indexOf(service.id) !== -1;
                       return (
                         <button
                           type="button"
                           key={service.id}
-                          className={'cp-chip' + (on ? ' is-on' : '')}
+                          className={'cp-tile' + (on ? ' is-on' : '')}
                           aria-pressed={on}
                           onClick={function() { toggleService(service.id); }}
                         >
-                          {t[service.key]}
+                          <img className="cp-tile-icon" src={iconSrc(service.icon)} alt="" width="96" height="96" decoding="async" />
+                          <span className="cp-tile-text">
+                            <span className="cp-tile-title">{t[service.key]}</span>
+                            <span className="cp-tile-sub">{t[service.sub]}</span>
+                          </span>
                         </button>
                       );
                     })}
+                  </div>
+
+                  <p className="cp-addons-label">{t.cp_addons_label}</p>
+                  <div className="cp-chips">
+                    {ADDONS.map(function(addon) {
+                      var on = chosen.indexOf(addon.id) !== -1;
+                      return (
+                        <button
+                          type="button"
+                          key={addon.id}
+                          className={'cp-addon' + (on ? ' is-on' : '')}
+                          aria-pressed={on}
+                          onClick={function() { toggleService(addon.id); }}
+                        >
+                          <img className="cp-addon-icon" src={iconSrc(addon.icon)} alt="" width="28" height="28" decoding="async" />
+                          {t[addon.key]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="cp-chips cp-unsure">
+                    <button
+                      type="button"
+                      className={'cp-chip' + (chosen.indexOf(UNSURE.id) !== -1 ? ' is-on' : '')}
+                      aria-pressed={chosen.indexOf(UNSURE.id) !== -1}
+                      onClick={function() { toggleService(UNSURE.id); }}
+                    >
+                      {t[UNSURE.key]}
+                    </button>
                   </div>
                 </fieldset>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import './Hero.css';
 import { useLang } from '../useLang';
 import { Wordmark } from './BrandMark';
@@ -6,13 +6,161 @@ import { MailIcon } from './Icons';
 import { useContactPanel } from '../useContactPanel';
 import { scrollPageTo, pageOffsetOf, pauseScrolling, resumeScrolling } from '../smoothScroll';
 
-const Hero = ({ ready }) => {
+const HERO_VIDEO_SRC = '/hero/v3%20hero%20intro.mp4';
+// The part of the clip between its fade up from black and its fade back
+// down, measured from its frames: brightness levels off at 0.7s and
+// starts dropping after 26.3s. Re-measure if the clip changes.
+const HERO_START_S = 0.7;
+const HERO_END_S = 26.35;
+// The clip's frame at HERO_START_S (frame 16, 0.667s - the one a browser
+// shows at 0.7s) as a 23 kB still. Re-extract it if the clip changes.
+const HERO_POSTER_SRC = '/hero/hero-poster.webp';
+
+const Hero = () => {
   const [activeSection, setActiveSection] = useState('home');
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { t, lang, toggleLang } = useLang();
   const { open: openContact } = useContactPanel();
   const navRef = useRef(null);
+  const videoRef = useRef(null);
+
+  // The entrance is CSS (Hero.css, THE ENTRANCE) and runs from the first
+  // paint of the prerendered page. React then builds the hero afresh,
+  // which would start those animations again from zero - so before the
+  // browser paints the new elements, their animations are given the start
+  // time the old ones had (main.jsx noted it), on the browser's own
+  // animation clock. They then stand exactly where the old ones were.
+  //
+  // Not by working out "how long has it been running" and offsetting the
+  // delay: that was tried, and it is measured at the wrong moment - the new
+  // elements only start animating when they are first painted, which on a
+  // phone came 100-200ms later, so the picture visibly stepped back.
+  //
+  // Only the first time: a later visit to the page within the app plays
+  // the entrance from the start.
+  const sectionRef = useRef(null);
+  // Read while rendering, before React removes the old hero - removing it
+  // cancels its animations and their start time goes with them. If the
+  // browser has still not recorded a start time, the first paint stands
+  // in: CSS animations on a page start on its first frame.
+  const [introStart] = useState(() => {
+    const anim = window.__heroIntroAnim;
+    if (!anim) return null;
+    if (typeof anim.startTime === 'number') return anim.startTime;
+    const fp = typeof performance.getEntriesByName === 'function'
+      ? performance.getEntriesByName('first-paint')[0]
+      : null;
+    return fp ? fp.startTime : null;
+  });
+  useLayoutEffect(() => {
+    const start = introStart;
+    if (typeof start !== 'number') return undefined;
+    const els = [navRef.current, sectionRef.current]
+      .filter(Boolean)
+      .flatMap((el) => [el, ...el.querySelectorAll('.hero-bg, .hero-claim, .hero-lede, .hero-actions')]);
+    els.forEach((el) => {
+      if (!el.getAnimations) return;
+      el.getAnimations().forEach((a) => {
+        // Only the entrance's own animations, not anything else running
+        // on these elements (the menu, hover states).
+        if (a.animationName && /^hero/.test(a.animationName)) a.startTime = start;
+      });
+    });
+    // Cleared on a timer rather than straight away: StrictMode runs this
+    // twice in development, and the second run has to see it too.
+    const clear = setTimeout(() => { window.__heroIntroAnim = undefined; }, 0);
+    return () => clearTimeout(clear);
+  }, [introStart]);
+
+  // The still lies under the clip (see the markup), so the clip never has
+  // to be waited for: it is started straight away and shown once it has a
+  // frame of its own.
+  const [hasFrame, setHasFrame] = useState(false);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return undefined;
+    // Only once it stands at HERO_START_S: the clip's opening frames are
+    // its fade up from black, so a frame from before that point is exactly
+    // the black this is here to avoid.
+    const events = ['playing', 'loadeddata', 'seeked', 'timeupdate'];
+    const shown = () => {
+      if (v.readyState >= 2 && v.currentTime >= HERO_START_S - 0.05) {
+        setHasFrame(true);
+        events.forEach((e) => v.removeEventListener(e, shown));
+      }
+    };
+    events.forEach((e) => v.addEventListener(e, shown));
+    return () => events.forEach((e) => v.removeEventListener(e, shown));
+  }, []);
+  // The clip fades up from black at the start and back down at the end,
+  // so the page would arrive on a black screen and go black again every
+  // loop. It plays only the part between: parked at HERO_START_S - which
+  // is also the frame the entrance opens onto - and sent back there on
+  // reaching HERO_END_S.
+  //
+  // Checked per frame where the browser can say when a frame is shown;
+  // timeupdate only fires about four times a second, which would let a
+  // quarter-second of the fade-out through before the jump.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    let frameId = null;
+    const toStart = () => { if (v.currentTime < HERO_START_S) v.currentTime = HERO_START_S; };
+    const check = () => {
+      if (v.currentTime >= HERO_END_S) {
+        v.currentTime = HERO_START_S;
+        v.play().catch(() => {});
+      }
+    };
+    const perFrame = typeof v.requestVideoFrameCallback === 'function';
+    const onFrame = () => { check(); frameId = v.requestVideoFrameCallback(onFrame); };
+    if (v.readyState >= 1) toStart();
+    v.addEventListener('loadedmetadata', toStart);
+    v.addEventListener('ended', check);
+    if (perFrame) frameId = v.requestVideoFrameCallback(onFrame);
+    else v.addEventListener('timeupdate', check);
+    return () => {
+      v.removeEventListener('loadedmetadata', toStart);
+      v.removeEventListener('ended', check);
+      v.removeEventListener('timeupdate', check);
+      if (perFrame && frameId !== null) v.cancelVideoFrameCallback(frameId);
+    };
+  }, []);
+
+  // Plays from the start, under the still, and only while the hero is on
+  // screen. Scrolled away it kept decoding out of sight, taking the
+  // machine's time from the clips further down the page that someone is
+  // actually watching.
+  //
+  // Measured by scroll, not by an IntersectionObserver: the hero is
+  // sticky, the page slides up over it, and a pinned element never leaves
+  // the window - the observer reported it visible all the way down while
+  // the page covered it completely.
+  //
+  // It stops once 60% of it is covered - the claim is gone by then, and
+  // it has to be still before the first Problem clip starts (when that
+  // card is a quarter of the way up the window). Two clips decoding at
+  // once halve the page's frame rate; see Problem.jsx.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return undefined;
+    const hero = v.closest('.hero');
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      const covered = hero && window.scrollY > hero.offsetHeight * 0.6;
+      if (covered) { if (!v.paused) v.pause(); }
+      else if (v.paused) v.play().catch(() => {});
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(sync); };
+    sync();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     const checkSections = () => {
@@ -186,21 +334,36 @@ const Hero = ({ ready }) => {
         </div>
       </nav>
 
-      <section id="home" className={'hero' + (ready ? ' hero-ready' : '')}>
-        {/* Decorative backdrop. The portrait crop is served below 768px so
-            phones get a frame composed for their shape rather than a
-            centre-cropped landscape. */}
+      <section id="home" className="hero" ref={sectionRef}>
+        {/* Decorative backdrop. */}
         <div className="hero-bg" aria-hidden="true">
-          <picture>
-            <source media="(max-width: 768px)" type="image/webp" srcSet="/hero/valley-tall.webp" />
-            <source media="(max-width: 768px)" srcSet="/hero/valley-tall.jpg" />
-            <source type="image/webp" srcSet="/hero/valley-wide.webp" />
-            <img src="/hero/valley-wide.jpg" alt="" fetchPriority="high" decoding="async" />
-          </picture>
+          {/* Started from the entrance effect rather than by autoPlay, so
+              a blocked play() is caught. The poster is the clip's own
+              first frame (HERO_POSTER_SRC), shown until the clip has a
+              frame of its own - which is what lets the entrance open
+              without waiting for video to download. */}
+          {/* The still under the clip, as an image of its own rather than
+              the video's poster. React builds the hero afresh over the
+              prerendered page, and a new video element showed black for a
+              moment before its poster came back - measured on a phone, a
+              black flash between the prerendered picture and the entrance.
+              A cached image paints the instant it is inserted. */}
+          <img className="hero-still" src={HERO_POSTER_SRC} alt="" decoding="sync" fetchPriority="high" />
+          {/* Invisible until it has a frame of its own to show, so before
+              then the still underneath is what is seen - and the still is
+              that same frame, so the hand-over does not show. */}
+          <video
+            ref={videoRef}
+            className={hasFrame ? 'has-frame' : ''}
+            src={HERO_VIDEO_SRC}
+            muted
+            playsInline
+            preload="auto"
+          />
           <div className="hero-scrim"></div>
         </div>
 
-        <div className={'hero-center' + (ready ? ' hero-ready' : '')}>
+        <div className="hero-center">
           {/* The claim is the page's actual message, so it is the h1. The
               name identifies in the navigation wordmark, the page title
               and the structured data rather than competing here. */}
@@ -208,13 +371,6 @@ const Hero = ({ ready }) => {
             <span className="hero-claim-line">{t.hero_claim1}</span>
             <span className="hero-claim-line">{t.hero_claim2}</span>
           </h1>
-
-          {/* Two lines, written as two lines. The second is the turn, so
-              it gets its own line rather than whatever the measure decides. */}
-          <p className="hero-lede">
-            <span className="hero-lede-line">{t.hero_lede}</span>
-            <span className="hero-lede-line">{t.hero_lede2}</span>
-          </p>
 
           <div className="hero-actions">
             <button type="button" className="btn-primary" onClick={openContact}>

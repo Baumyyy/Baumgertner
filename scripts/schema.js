@@ -61,12 +61,81 @@ function palvelut(teksti) {
   return ulos;
 }
 
+// The words people search for this work with, in both languages. They go
+// on the main service as alternateName rather than into page copy, so the
+// copy can stay written for people and still say to a search engine and an
+// AI assistant that "räätälöidyt verkkosivut", "kotisivut yritykselle" and
+// "custom websites" are all this one thing.
+const HAKUSANAT = {
+  fi: [
+    'räätälöidyt verkkosivut',
+    'yksilölliset verkkosivut',
+    'custom-verkkosivut',
+    'verkkosivut yritykselle',
+    'kotisivut yritykselle',
+    'nettisivut yritykselle',
+    'verkkosivujen teko',
+    'verkkosivut Turku'
+  ],
+  en: [
+    'custom websites',
+    'bespoke web design',
+    'custom web development',
+    'websites for small businesses',
+    'web designer in Turku',
+    'custom websites Finland'
+  ]
+};
+
+// The page's own questions and answers (the About section), as FAQPage.
+// Read from the language file the section renders from, so the markup can
+// never claim a question the page does not show - which is what Google
+// requires of FAQ markup, and what keeps an AI assistant quoting the same
+// answer a visitor reads.
+function ukk(teksti) {
+  const kysymykset = [];
+  for (let i = 1; i <= 12; i++) {
+    const q = teksti['about_q' + i];
+    const a = teksti['about_a' + i];
+    if (!q || !a) continue;
+    kysymykset.push({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a }
+    });
+  }
+  return kysymykset;
+}
+
+function paapalvelu(kieli) {
+  const fi = kieli === 'fi';
+  return {
+    '@type': 'Service',
+    '@id': KOTISIVU + '/#custom-websites-' + kieli,
+    name: fi ? 'Räätälöidyt verkkosivut' : 'Custom websites',
+    alternateName: HAKUSANAT[kieli] || HAKUSANAT.en,
+    serviceType: fi ? 'Verkkosivujen suunnittelu ja toteutus' : 'Website design and development',
+    description: fi
+      ? 'Verkkosivut suunniteltuna ja koodattuna alusta asti ilman mallipohjaa: ilme, toteutus, nopeus, haku- ja tekoälynäkyvyys sekä palvelin ja julkaisu, yhdeltä tekijältä.'
+      : 'Websites designed and coded from scratch with no template: identity, build, speed, search and AI visibility, and hosting and launch, from one person.',
+    provider: { '@id': PERSON_ID },
+    areaServed: ALUEET
+  };
+}
+
 function henkilo(teksti, kieli) {
+  const fi = kieli === 'fi';
   return {
     '@type': 'Person',
     '@id': PERSON_ID,
     name: 'Anthony Baumgertner',
-    jobTitle: kieli === 'fi' ? 'Ohjelmistokehittäjä ja projektipäällikkö' : 'Software Engineer & Project Manager',
+    alternateName: 'Baumgertner',
+    // The work people hire him for first; the degree is in hasCredential
+    // territory and on the page, not the headline.
+    jobTitle: fi ? 'Verkkosivujen suunnittelija ja kehittäjä' : 'Web designer and developer',
+    description: fi
+      ? 'Anthony Baumgertner suunnittelee ja rakentaa räätälöityjä verkkosivuja yrityksille Turusta käsin koko Suomeen.'
+      : 'Anthony Baumgertner designs and builds custom websites for businesses across Finland, from Turku.',
     url: KOTISIVU,
     sameAs: SOSIAALINEN,
     address: {
@@ -83,7 +152,10 @@ function henkilo(teksti, kieli) {
     // it says what the page says.
     knowsAbout: [1, 2, 3, 4, 5, 6]
       .map(function (i) { return teksti['services_' + i + '_title']; })
-      .filter(Boolean),
+      .filter(Boolean)
+      .concat(fi
+        ? ['Räätälöidyt verkkosivut', 'Web-suunnittelu', 'Hakukoneoptimointi', 'Tekoälyhakujen näkyvyys', 'React']
+        : ['Custom websites', 'Web design', 'Search engine optimisation', 'Generative engine optimisation', 'React']),
     areaServed: ALUEET,
     makesOffer: palvelut(teksti)
   };
@@ -115,6 +187,8 @@ export function rakennaSkeema(reitti, meta) {
       '@id': SITE_ID,
       url: KOTISIVU,
       name: 'Baumgertner',
+      alternateName: ['Baumgertner verkkosivut', 'baumgertner.fi', 'Anthony Baumgertner'],
+      description: meta.kuvaus,
       inLanguage: reitti.kieli,
       publisher: { '@id': PERSON_ID }
     },
@@ -124,6 +198,20 @@ export function rakennaSkeema(reitti, meta) {
   // The offer catalogue belongs on the pages that actually offer
   // something. Repeating six services inside a privacy policy would be
   // describing the page as something it is not.
+  if (koti) {
+    graafi.push(paapalvelu(reitti.kieli));
+    const kysymykset = ukk(teksti);
+    if (kysymykset.length) {
+      graafi.push({
+        '@type': 'FAQPage',
+        '@id': osoite + '#faq',
+        inLanguage: reitti.kieli,
+        isPartOf: { '@id': osoite + '#webpage' },
+        mainEntity: kysymykset
+      });
+    }
+  }
+
   graafi.push(koti ? henkilo(teksti, reitti.kieli) : {
     '@type': 'Person',
     '@id': PERSON_ID,

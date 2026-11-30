@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LanguageProvider } from './LanguageContext';
 import { ContactPanelProvider } from './ContactPanelProvider';
@@ -6,7 +6,6 @@ import { useLang } from './useLang';
 import { useHomeSeo } from './hooks/useHomeSeo';
 import AuroraBackground, { BackdropGlow } from './components/AuroraBackground';
 import Hero from './components/Hero';
-import LoadingScreen from './components/LoadingScreen.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './App.css';
 
@@ -32,13 +31,13 @@ function RootRedirect() {
   return <Navigate to="/en" replace />;
 }
 
-function HomePage({ ready }) {
+function HomePage() {
   var lang = useLang().lang;
   useHomeSeo(lang);
 
   return (
     <AuroraBackground>
-      <Hero ready={ready} />
+      <Hero />
 
       {/* Everything after the hero travels as one sheet, because that is
           what it is on screen: the hero stays where it is and the rest of
@@ -53,21 +52,25 @@ function HomePage({ ready }) {
             is covering. */}
         <BackdropGlow className="page-sheet-glow" />
 
-        <Problem />
-        <Services />
-        <Projects />
-        <About />
-        <Footer />
+        {/* Their own boundary, so the hero does not wait for them. Under
+            the one boundary in App, a lazy section still loading held back
+            the whole page - hero included - until the last chunk arrived:
+            measured on a simulated phone, the hero mounted at 1.5s with the
+            HTML in hand at 0.1s. Everything here is below the fold, so it
+            can arrive while the hero is already opening. */}
+        <Suspense fallback={null}>
+          <Problem />
+          <Services />
+          <Projects />
+          <About />
+          <Footer />
+        </Suspense>
       </div>
     </AuroraBackground>
   );
 }
 
 function App() {
-  var loadingState = useState(true);
-  var loading = loadingState[0];
-  var setLoading = loadingState[1];
-
   useEffect(function() {
     fetch('/api/pageview', {
       method: 'POST',
@@ -76,14 +79,12 @@ function App() {
     }).catch(function() {});
   }, []);
 
-  var handleLoadingFinished = useCallback(function() { setLoading(false); }, [setLoading]);
 
   return (
     <BrowserRouter>
       <LanguageProvider>
         <ContactPanelProvider>
           <a href="#home" className="skip-link">Skip to main content</a>
-          {loading && <LoadingScreen onFinished={handleLoadingFinished} />}
           <ErrorBoundary>
             <Suspense fallback={null}>
               <Routes>
@@ -108,15 +109,25 @@ function App() {
                 <Route path="/en/terms" element={<TermsOfUse />} />
                 <Route path="/fi/terms" element={<TermsOfUse />} />
                 <Route path="/" element={<RootRedirect />} />
-                <Route path="/en" element={<HomePage ready={!loading} />} />
-                <Route path="/fi" element={<HomePage ready={!loading} />} />
+                <Route path="/en" element={<HomePage />} />
+                <Route path="/fi" element={<HomePage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
 
               {/* Outside the router: the panel opens from every page, and
                   it is position:fixed so it must not sit inside the
-                  scroll container. */}
-              <ContactPanel />
+                  scroll container.
+
+                  Its own boundary. Under the shared one, its lazy chunk
+                  still loading made React show the boundary's fallback -
+                  nothing - in place of the whole page: on a phone, a black
+                  frame and about 0.4s of nothing right as React took over
+                  from the prerendered page, mid-entrance. The panel only
+                  opens on a click, so it never needs to hold anything
+                  back. */}
+              <Suspense fallback={null}>
+                <ContactPanel />
+              </Suspense>
             </Suspense>
           </ErrorBoundary>
         </ContactPanelProvider>

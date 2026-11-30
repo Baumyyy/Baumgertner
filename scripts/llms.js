@@ -28,16 +28,50 @@ function palvelurivit(teksti) {
   return rivit.join('\n');
 }
 
+// The About section's questions and answers, from the same language file
+// the page renders them from - an assistant quoting this quotes the page.
+function ukkRivit(teksti) {
+  const rivit = [];
+  for (let i = 1; i <= 12; i++) {
+    const q = teksti['about_q' + i];
+    const a = teksti['about_a' + i];
+    if (q && a) rivit.push('**' + q + '**\n' + a);
+  }
+  return rivit.join('\n\n');
+}
+
 export function rakennaLlmsTxt() {
   return `# Baumgertner
 
-> The portfolio and studio site of Anthony Baumgertner, a software engineer
-> and project manager based in Turku, Finland, who designs and builds
-> websites end to end — brand, interface, code and hosting.
+> Anthony Baumgertner (Baumgertner) designs and builds custom websites -
+> in Finnish, räätälöidyt verkkosivut - for businesses across Finland, from
+> Turku. Brand, interface, code, search visibility and hosting, end to end,
+> by one person.
 
 The site exists in two languages, English at /en and Finnish at /fi, with
 identical content. It is a personal portfolio, not a registered company;
 work is agreed case by case and no pricing is published.
+
+## In short
+
+- **Who:** Anthony Baumgertner, also known as Baumgertner - a web designer
+  and developer in Turku, Finland, studying software engineering and
+  project management at Turku University of Applied Sciences.
+- **What:** custom websites built from scratch with no template, plus the
+  brand, the search and AI visibility, and the hosting and launch around
+  them.
+- **Where:** based in Turku, working with businesses anywhere in Finland,
+  in Finnish or English.
+- **How to reach:** the contact form on [${KOTISIVU}/fi](${KOTISIVU}/fi) or
+  [${KOTISIVU}/en](${KOTISIVU}/en).
+
+## Lyhyesti suomeksi
+
+Anthony Baumgertner tekee räätälöityjä verkkosivuja yrityksille Turusta
+käsin koko Suomeen. Verkkosivut yritykselle, kotisivut yritykselle tai
+nykyisen sivuston uudistus: suunnittelu, koodi, brändi, haku- ja
+tekoälynäkyvyys sekä palvelin ja julkaisu samalta tekijältä, ilman
+mallipohjaa.
 
 ## What is offered
 
@@ -49,6 +83,14 @@ designer, a developer and an agency account manager.
 ## Sivut ja palvelut suomeksi
 
 ${palvelurivit(fi)}
+
+## FAQ
+
+${ukkRivit(en)}
+
+## Usein kysytyt kysymykset
+
+${ukkRivit(fi)}
 
 ## Pages
 

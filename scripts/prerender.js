@@ -249,7 +249,20 @@ async function aja() {
     }, vahintaan, { timeout: 15000 });
     await sivu.waitForTimeout(400);
 
-    const html = await sivu.evaluate(function () { return document.documentElement.outerHTML; });
+    // Captured in the state the page starts in, not the one it has reached.
+    // The live page has already played its entrance by now, but React
+    // renders the hero from scratch over this HTML (createRoot, not
+    // hydration), and starts it un-entered. A snapshot carrying the
+    // entered state showed the finished hero on first paint, then had
+    // React swap it for the starting state - a black hero on a phone,
+    // until the entrance played a second time.
+    const html = await sivu.evaluate(function () {
+      const kopio = document.documentElement.cloneNode(true);
+      kopio.querySelectorAll('.hero-ready').forEach(function (el) { el.classList.remove('hero-ready'); });
+      kopio.querySelectorAll('.navbar.is-in').forEach(function (el) { el.classList.remove('is-in'); });
+      kopio.querySelectorAll('video.has-frame').forEach(function (el) { el.classList.remove('has-frame'); });
+      return kopio.outerHTML;
+    });
     const merkkeja = await sivu.evaluate(function () { return document.getElementById('root').innerText.trim().length; });
     const meta = await sivu.evaluate(function () {
       const kuvaus = document.querySelector('meta[name="description"]');
