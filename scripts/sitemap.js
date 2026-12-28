@@ -67,7 +67,7 @@ function englanniksi(r) {
 }
 
 /**
- * Newest commit date touching any of these paths, as YYYY-MM-DD.
+ * Newest commit date touching any of these paths, as YYYY-MM-DD in UTC.
  *
  * git is the better answer, but it is not available where this actually
  * runs: .git is in .dockerignore, so inside the frontend image there is no
@@ -83,8 +83,11 @@ function englanniksi(r) {
 export function viimeksiMuutettu(lahteet, aja = suoritaGit, nyt = Date.now()) {
   const paivat = [];
   for (const polku of lahteet) {
-    const ulos = aja(['log', '-1', '--format=%cs', '--', polku]);
-    if (ulos && ulos.trim()) paivat.push(ulos.trim());
+    // %cI carries the commit's own UTC offset; the short %cs is the date on
+    // the clock it was made on, which after midnight in Finland is a day
+    // ahead of UTC.
+    const ulos = aja(['log', '-1', '--format=%cI', '--', polku]);
+    if (ulos && ulos.trim()) paivat.push(new Date(ulos.trim()).toISOString().slice(0, 10));
   }
   if (paivat.length) return paivat.sort().at(-1);
 
