@@ -23,20 +23,39 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    env_file:
-      - .env
+    # Listed by name rather than `env_file: .env`, which handed this
+    # container every secret in the file - including Caddy's Cloudflare
+    # token, a key that can edit the domain's DNS. This is the container
+    # that parses what strangers send, so it gets only what its code reads.
+    # A new process.env.X in the backend needs a line here too;
+    # backend/tests/api.test.js fails when one is forgotten.
     environment:
       NODE_ENV: production
+      PORT: 3001
       DB_HOST: db
       DB_PORT: 5432
       DB_USER: ${APP_DB_USER:?APP_DB_USER must be set in .env - see backend/db/least-privilege-role.sql}
       DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env - see backend/db/least-privilege-role.sql}
       DB_NAME: portfolio
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set in .env}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
       GITHUB_ALLOWED_ID: ${GITHUB_ALLOWED_ID:?GITHUB_ALLOWED_ID must be set in .env - the admin's numeric GitHub account id}
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL}
       FRONTEND_URL: ${FRONTEND_URL}
+      # Required here though the code runs without it: with no secret the
+      # backend skips the bot check, which is meant for local development
+      # and would leave the live contact form open without a word.
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?TURNSTILE_SECRET must be set in .env - without it the contact form has no bot check}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-}
+      NOTIFICATION_EMAIL: ${NOTIFICATION_EMAIL:-}
+    # The process already runs as the unprivileged node user and needs no
+    # special rights, so it is not left with a way to gain any.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:3001:3001"
     volumes:

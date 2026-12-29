@@ -78,7 +78,7 @@ var sendNotification = async function(subject, html) {
 
 // Security
 var helmet = require('helmet');
-var rateLimit = require('express-rate-limit');
+var { rateLimit } = require('express-rate-limit');
 
 app.disable('x-powered-by');
 
@@ -110,14 +110,20 @@ var SECURITY_ALERT_COOLDOWN = 30 * 60 * 1000;
 var SECURITY_ALERT_THRESHOLD = 20;
 var lastSecurityAlertAt = 0;
 
+// Returns the insert's promise so tests can await it; the rate limiter
+// calls it without waiting, and the insert catches its own error.
 var logSecurityEvent = function(req) {
   var ip = req.ip || 'unknown';
-  var route = req.originalUrl || req.path || 'unknown';
-  pool.query('INSERT INTO security_events (ip, route) VALUES ($1,$2)', [ip, route])
+  // The path alone, cut to what the column holds. The whole URL used to go
+  // in, and one longer than 255 characters failed the insert - so padding
+  // a request with a long query string kept it out of this log and out of
+  // the alert below.
+  var route = (req.originalUrl || req.path || 'unknown').split('?')[0].slice(0, 255);
+  var logged = pool.query('INSERT INTO security_events (ip, route) VALUES ($1,$2)', [ip, route])
     .catch(function(err) { console.error('Security event log failed:', err.message); });
 
   var now = Date.now();
-  if (now - lastSecurityAlertAt < SECURITY_ALERT_COOLDOWN) return;
+  if (now - lastSecurityAlertAt < SECURITY_ALERT_COOLDOWN) return logged;
 
   pool.query("SELECT COUNT(*) FROM security_events WHERE created_at > NOW() - INTERVAL '10 minutes'")
     .then(function(r) {
@@ -132,6 +138,8 @@ var logSecurityEvent = function(req) {
       );
     })
     .catch(function(err) { console.error('Security alert check failed:', err.message); });
+
+  return logged;
 };
 
 var rateLimitHandler = function(req, res, next, options) {
@@ -203,7 +211,10 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true
 }));
-app.use(express.json({ limit: '1mb' }));
+// The largest thing anyone sends here is a contact message: 6000 characters
+// plus a CAPTCHA token, well under 64 KB however it is encoded. Bodies are
+// parsed before the rate limits below, so this is what bounds their cost.
+app.use(express.json({ limit: '64kb' }));
 
 // Deliberately above the shared API limiter: Docker polls this every 15s,
 // and a health check that shares the visitors' budget reports the service
@@ -345,7 +356,8 @@ app.post('/api/auth/logout', function(req, res) {
 // ===== MESSAGES (public: send) =====
 app.post('/api/messages', messageLimiter, async function(req, res) {
   try {
-    var { name, email, message, website, turnstileToken } = req.body;
+    // Express 5 leaves req.body undefined when there was nothing to parse.
+    var { name, email, message, website, turnstileToken } = req.body || {};
     if (website) {
       return res.json({ id: 0, name: name, email: email, message: message });
     }
@@ -355,7 +367,12 @@ app.post('/api/messages', messageLimiter, async function(req, res) {
     if (!name || !email || !message) {
       return res.status(400).json({ error: 'Name, email and message are required' });
     }
-    if (!isValidLength(name, 100) || !isValidLength(email, 254) || !isValidLength(message, 5000)) {
+    // 100 is what the name and email columns hold. The email limit was 254,
+    // so a longer address passed here and then failed on the insert.
+    // The form puts the chosen services, the stage and the current site's
+    // address in front of the visitor's own 4800 characters. At 5000 there
+    // was no room for them, and a long message was refused with no reason.
+    if (!isValidLength(name, 100) || !isValidLength(email, 100) || !isValidLength(message, 6000)) {
       return res.status(400).json({ error: 'One or more fields exceed the maximum length' });
     }
     if (!EMAIL_REGEX.test(email)) {
@@ -430,9 +447,14 @@ app.get('/api/admin/stats', auth, async function(req, res) {
 
 // ===== ANALYTICS =====
 app.post('/api/pageview', pageviewLimiter, async function(req, res) {
+  if (!req.body) {
+    return res.status(400).json({ error: 'Request error' });
+  }
   try {
     var { page } = req.body;
-    var userAgent = req.headers['user-agent'] || '';
+    // Real ones run to about 300 characters; the header itself can be
+    // kilobytes of anything.
+    var userAgent = (req.headers['user-agent'] || '').slice(0, 512);
     var pageValue = (typeof page === 'string' && page ? page : '/').slice(0, 255);
     await pool.query(
       'INSERT INTO page_views (page, user_agent) VALUES ($1,$2)',
@@ -627,6 +649,7 @@ if (require.main === module) {
 // test database, instead of re-implementing (and possibly drifting from) the
 // same SQL in the test file.
 app.cleanupOldMessages = cleanupOldMessages;
+app.logSecurityEvent = logSecurityEvent;
 app.isAllowedGitHubUser = isAllowedGitHubUser;
 
 module.exports = app;

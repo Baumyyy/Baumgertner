@@ -65,6 +65,15 @@ describe('sitemap', function () {
     expect(paiva).toBe('2026-07-04');
   });
 
+  // CI and the server count days in UTC. A commit made at 01:00 in Finland
+  // is still yesterday there, so its local date was a day in the future -
+  // and the "never in the future" test above failed CI on 29 December 2026
+  // for exactly that.
+  it('dates a commit by UTC, not by the clock it was made on', function () {
+    var paiva = viimeksiMuutettu(['a'], function () { return '2026-12-29T01:03:00+02:00\n'; });
+    expect(paiva).toBe('2026-12-28');
+  });
+
   // .git is in .dockerignore, so inside the frontend image git cannot
   // answer at all. The fallback reads file timestamps; if both are
   // unavailable the field is dropped rather than invented, because an

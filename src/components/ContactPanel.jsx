@@ -722,7 +722,7 @@ var ContactPanel = function() {
                     name="email"
                     required
                     aria-invalid={invalidField === 'cp-email'}
-                    maxLength={254}
+                    maxLength={100}
                     autoComplete="email"
                     value={formData.email}
                     onChange={handleChange}
